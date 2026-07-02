@@ -74,4 +74,9 @@ enum class AddRs : uint8_t {
     BadQty,
 };
 
+enum class CxlRs : uint8_t {
+    Ok,
+    NotFound,
+};
+
 } // namespace ome

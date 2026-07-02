@@ -63,13 +63,17 @@ class MatchingEngine {
         return x.p < y.p || (x.p == y.p && x.ts < y.ts);
     }
 
-    static constexpr size_t best(const array<Ord, N>& v, size_t n, Side sd) noexcept {
-        size_t ix = 0;
+    static constexpr bool best(const array<Ord, N>& v, size_t n, Side sd, Sym s, size_t& ix) noexcept {
+        bool ok = false;
         int nn = static_cast<int>(n);
         rep(i, nn) {
-            if (sd == Side::Buy ? btr(v[i], v[ix]) : atr(v[i], v[ix])) ix = i;
+            if (v[i].s != s) continue;
+            if (!ok || (sd == Side::Buy ? btr(v[i], v[ix]) : atr(v[i], v[ix]))) {
+                ix = static_cast<size_t>(i);
+                ok = true;
+            }
         }
-        return ix;
+        return ok;
     }
 
     static constexpr void del(array<Ord, N>& v, size_t& n, size_t ix) noexcept {
@@ -94,7 +98,9 @@ public:
         auto& on = o.sd == Side::Buy ? an_ : bn_;
 
         while (o.q && on && tn < M) {
-            size_t ix = best(opp, on, o.sd == Side::Buy ? Side::Sell : Side::Buy);
+            size_t ix = 0;
+            bool ok = best(opp, on, o.sd == Side::Buy ? Side::Sell : Side::Buy, o.s, ix);
+            if (!ok) break;
             Ord& r = opp[ix];
             if (!crs(o, r)) break;
 
@@ -114,6 +120,26 @@ public:
         if (n == N) return AddRs::Full;
         own[n++] = o;
         return AddRs::Ok;
+    }
+
+    CxlRs cancel(OId oId) noexcept {
+        int bnn = static_cast<int>(bn_);
+        rep(i, bnn) {
+            if (b_[i].oId == oId) {
+                del(b_, bn_, static_cast<size_t>(i));
+                return CxlRs::Ok;
+            }
+        }
+
+        int ann = static_cast<int>(an_);
+        rep(i, ann) {
+            if (a_[i].oId == oId) {
+                del(a_, an_, static_cast<size_t>(i));
+                return CxlRs::Ok;
+            }
+        }
+
+        return CxlRs::NotFound;
     }
 };
 
