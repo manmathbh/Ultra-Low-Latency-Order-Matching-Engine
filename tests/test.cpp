@@ -93,6 +93,66 @@ static void cxl() {
     assert(me.bidN() == 0);
 }
 
+static ome::Ord ord(ome::OId id, ome::Side sd, ome::P p, ome::Q q, ome::Tif tif = ome::Tif::Gfd) {
+    return {id, 1, sd, ome::OrdTy::Limit, tif, p, q, 0};
+}
+
+// IOC: fill what is possible now, never rest the remainder
+static void ioc() {
+    ome::MatchingEngine<16, 8> me;
+    array<ome::Trd, 8> tr{};
+    size_t tn{};
+
+    assert(me.add(ord(1, ome::Side::Buy, 100, 5, ome::Tif::Ioc), tr, tn) == ome::AddRs::Ok);
+    assert(tn == 0);
+    assert(me.bidN() == 0);
+
+    me.add(ord(2, ome::Side::Sell, 100, 2), tr, tn);
+    me.add(ord(3, ome::Side::Sell, 102, 2), tr, tn);
+    assert(me.add(ord(4, ome::Side::Buy, 101, 5, ome::Tif::Ioc), tr, tn) == ome::AddRs::Ok);
+    assert(tn == 1);
+    assert(tr[0].aId == 2);
+    assert(tr[0].q == 2);
+    assert(me.bidN() == 0);
+    assert(me.askN() == 1);
+
+    me.add(ord(5, ome::Side::Buy, 99, 3), tr, tn);
+    assert(me.add(ord(6, ome::Side::Sell, 99, 4, ome::Tif::Ioc), tr, tn) == ome::AddRs::Ok);
+    assert(tn == 1);
+    assert(tr[0].bId == 5);
+    assert(tr[0].q == 3);
+    assert(me.bidN() == 0);
+    assert(me.askN() == 1);
+}
+
+// Filling the trade buffer must not leave a crossed book
+static void trd_full() {
+    array<ome::Trd, 2> tr{};
+    size_t tn{};
+
+    for (ome::Side sd : {ome::Side::Buy, ome::Side::Sell}) {
+        for (ome::Tif tif : {ome::Tif::Gfd, ome::Tif::Ioc}) {
+            ome::Side opp = sd == ome::Side::Buy ? ome::Side::Sell : ome::Side::Buy;
+            ome::MatchingEngine<16, 2> me;
+            f(i, 1, 3) me.add(ord(static_cast<ome::OId>(i), opp, 100, 1), tr, tn);
+            assert(me.add(ord(9, sd, 100, 3, tif), tr, tn) == ome::AddRs::TrdFull);
+            assert(tn == 2);
+            assert(me.bidN() + me.askN() == 1);
+            assert(me.cancel(3) == ome::CxlRs::Ok);
+        }
+    }
+
+    // Buffer full, but the next price does not cross: the remainder rests as usual
+    ome::MatchingEngine<16, 2> me;
+    me.add(ord(1, ome::Side::Sell, 100, 1), tr, tn);
+    me.add(ord(2, ome::Side::Sell, 100, 1), tr, tn);
+    me.add(ord(3, ome::Side::Sell, 105, 1), tr, tn);
+    assert(me.add(ord(4, ome::Side::Buy, 100, 3), tr, tn) == ome::AddRs::Ok);
+    assert(tn == 2);
+    assert(me.bidN() == 1);
+    assert(me.askN() == 1);
+}
+
 static void rb_fifo() {
     ome::RingBuffer<int, 8> rb;
     int x{};
@@ -111,6 +171,8 @@ int main() {
     partial();
     sym_iso();
     cxl();
+    ioc();
+    trd_full();
     rb_fifo();
     cout << "tests=pass" << nl;
     return 0;
