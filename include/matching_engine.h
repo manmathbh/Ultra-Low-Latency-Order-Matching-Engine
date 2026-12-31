@@ -113,6 +113,15 @@ public:
             if (r.q == 0) del(opp, on, ix);
         }
 
+        // The trade buffer is full. If the order could still match, cancel the rest:
+        // resting it would leave a crossed book (best bid >= best ask).
+        if (o.q && on && tn == M) {
+            size_t ix = 0;
+            if (best(opp, on, o.sd == Side::Buy ? Side::Sell : Side::Buy, o.s, ix) && crs(o, opp[ix])) {
+                return AddRs::TrdFull;
+            }
+        }
+
         if (o.q == 0 || o.tif == Tif::Ioc) return AddRs::Ok;
 
         auto& own = o.sd == Side::Buy ? b_ : a_;

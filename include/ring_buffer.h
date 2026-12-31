@@ -38,18 +38,25 @@ using pll = pair<ll, ll>;
 
 namespace ome {
 
+// Apple Silicon uses 128-byte cache lines; most other CPUs use 64.
+#if defined(__APPLE__) && defined(__aarch64__)
+inline constexpr size_t CacheLine = 128;
+#else
+inline constexpr size_t CacheLine = 64;
+#endif
+
 template <class T, size_t N>
 class RingBuffer {
     static_assert(N > 1);
     static_assert((N & (N - 1)) == 0);
 
-    struct alignas(64) Cell {
+    struct alignas(CacheLine) Cell {
         T v{};
     };
 
-    alignas(64) atomic<size_t> w_{};
-    alignas(64) atomic<size_t> r_{};
-    alignas(64) array<Cell, N> d_{};
+    alignas(CacheLine) atomic<size_t> w_{};
+    alignas(CacheLine) atomic<size_t> r_{};
+    alignas(CacheLine) array<Cell, N> d_{};
 
 public:
     RingBuffer() = default;

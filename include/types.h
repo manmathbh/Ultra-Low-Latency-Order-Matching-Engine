@@ -72,6 +72,7 @@ enum class AddRs : uint8_t {
     Ok,
     Full,
     BadQty,
+    TrdFull, // trade buffer filled while the order could still match; the rest is cancelled
 };
 
 enum class CxlRs : uint8_t {

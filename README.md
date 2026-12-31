@@ -7,9 +7,9 @@ C++20 system design project that models the critical path of a high-frequency tr
 - Zero dynamic allocation on the matching critical path
 - Single matching thread for deterministic order-book mutation
 - SPSC lock-free queue between producer and matching engine
-- Cache-line separation for queue cursors and data cells
+- Cache-line separation for queue cursors and data cells (128 bytes on Apple Silicon, 64 elsewhere)
 - Price-time priority for limit orders
-- Fixed-capacity storage with explicit full states
+- Fixed-capacity storage with explicit full states: if one order fills the trade buffer while it could still match, the rest is cancelled and `TrdFull` is returned, so the book never stays crossed
 - macOS Apple Silicon friendly Clang build flags
 
 ## Architecture
